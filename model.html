@@ -130,6 +130,7 @@ html,body{height:100%;overflow:hidden;background:#0b1220;font-family:Poppins,sys
 <script src="lib/three/GLTFLoader.js"></script>
 <script src="lib/three/DRACOLoader.js"></script>
 <script src="config.js"></script>
+<script src="lib/vault.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -174,13 +175,22 @@ function dropZ(x,y){ // surface height in model frame at local x,y
 }
 
 /* ---------- load ---------- */
-fetch('models/'+MID+'/model.json').then(r=>{if(!r.ok)throw new Error('Model not found');return r.json()}).then(c=>{
+(async()=>{ // plain model, or a client-only (locked) model inside the project folder
+  const r=await fetch('models/'+MID+'/model.json').catch(()=>({ok:false}));
+  if(r.ok){const c=await r.json();return [c,c.glb]}
+  if(!(await VAULT.exists(MID+'/')))throw new Error('Model not found');
+  $('lt').textContent='Private 3D model — enter your client code';
+  const P=await VAULT.gate(MID,MID+'/','the 3D model');
+  $('lt').textContent='Opening 3D model…';
+  const c=JSON.parse(await P.text('model/model.json'));
+  return [c,await P.url('model/'+c.glb.split('/').pop())];
+})().then(([c,glb])=>{
   cfg=c; document.title=c.title+' — 3D | M/s Lee Enterprise'; $('ttl').textContent=c.title+' · '+c.place;
   $('kv').innerHTML=[['Plot area',c.area],['Perimeter',c.perimeter],['Boundary',c.boundary.length+' DGPS points'],['Survey',c.survey],['Coordinates',c.crs]].filter(x=>x[1]).map(x=>`<b>${x[0]}</b><span>${x[1]}</span>`).join('');
   if(c.note){$('note').textContent='📝 '+c.note;$('note').hidden=false}
   $('acc').textContent=c.accuracy||'';
   const L=new THREE.GLTFLoader(); const D=new THREE.DRACOLoader(); D.setDecoderPath('lib/three/draco/'); L.setDRACOLoader(D);
-  L.load(c.glb,g=>{
+  L.load(glb,g=>{
     model=g.scene; root.add(model); model.traverse(o=>{if(o.isMesh){meshes.push(o);if(o.material){o.material.side=THREE.DoubleSide}}});
     root.updateMatrixWorld(true);
     buildBoundary(); view3d(true); if(QP.get('clean')==='1') setClean(true);
