@@ -150,7 +150,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuf
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b1220);
-scene.add(new THREE.AmbientLight(0xffffff,1));
+const amb=new THREE.AmbientLight(0xffffff,1); scene.add(amb);
 const camera=new THREE.PerspectiveCamera(50,1,0.1,5000);
 const controls=new THREE.OrbitControls(camera,canvas);
 controls.enableDamping=true; controls.dampingFactor=0.12; controls.screenSpacePanning=true;
@@ -185,8 +185,9 @@ function dropZ(x,y){ // surface height in model frame at local x,y
   const c=JSON.parse(await P.text('model/model.json'));
   return [c,await P.url('model/'+c.glb.split('/').pop())];
 })().then(([c,glb])=>{
+  if(c.lit){amb.intensity=0.2; scene.add(new THREE.HemisphereLight(0xe6f0ff,0x5a6448,0.5)); const sl=new THREE.DirectionalLight(0xfff1d8,1.1); sl.position.set(-30,60,-40); scene.add(sl);}
   cfg=c; document.title=c.title+' — 3D | M/s Lee Enterprise'; $('ttl').textContent=c.title+' · '+c.place;
-  $('kv').innerHTML=[['Plot area',c.area],['Perimeter',c.perimeter],['Boundary',c.boundary.length+' DGPS points'],['Survey',c.survey],['Coordinates',c.crs]].filter(x=>x[1]).map(x=>`<b>${x[0]}</b><span>${x[1]}</span>`).join('');
+  $('kv').innerHTML=[['Plot area',c.area],['Perimeter',c.perimeter],['Boundary',c.boundary&&c.boundary.length?c.boundary.length+' DGPS points':''],['Survey',c.survey],['Coordinates',c.crs]].filter(x=>x[1]).map(x=>`<b>${x[0]}</b><span>${x[1]}</span>`).join('');
   if(c.note){$('note').textContent='📝 '+c.note;$('note').hidden=false}
   $('acc').textContent=c.accuracy||'';
   const L=new THREE.GLTFLoader(); const D=new THREE.DRACOLoader(); D.setDecoderPath('lib/three/draco/'); L.setDRACOLoader(D);
@@ -236,12 +237,12 @@ function placeLabels(){const w=innerWidth,h=innerHeight;labels.forEach(L=>{if(L.
 let anim=null;
 function fly(pos,tgt,ms){const p0=camera.position.clone(),t0=controls.target.clone(),st=performance.now();ms=ms||700;anim=t=>{let k=Math.min(1,(t-st)/ms);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;camera.position.lerpVectors(p0,pos,k);controls.target.lerpVectors(t0,tgt,k);if(k>=1)anim=null}}
 function focusPt(){ // plot centre in world
-  let c=new THREE.Vector3(0,0,0);
+  let c=cfg.focus?new THREE.Vector3(cfg.focus[0],cfg.focus[1],cfg.focus[2]):new THREE.Vector3(0,0,0);
   if(cfg.boundary&&cfg.boundary.length){let e=0,n=0;cfg.boundary.forEach(b=>{e+=b.e;n+=b.n});c=toLocal(e/cfg.boundary.length,n/cfg.boundary.length,0);const z=dropZ(c.x,c.y);c.z=z==null?0:z}
   return root.localToWorld(c.clone());
 }
-function view3d(now){const t=focusPt();const k=Math.pow(Math.max(1,1.25/camera.aspect),0.6);const p=t.clone().add(new THREE.Vector3(-70,95,120).multiplyScalar(k));if(now){camera.position.copy(p);controls.target.copy(t);controls.update()}else fly(p,t)}
-function viewTop(){const t=focusPt();const k=Math.max(1,1.4/camera.aspect);fly(t.clone().add(new THREE.Vector3(0,170*k,0.01)),t)}
+function view3d(now){const t=focusPt();const k=Math.pow(Math.max(1,1.25/camera.aspect),0.6);const p=t.clone().add(new THREE.Vector3(-70,95,120).multiplyScalar(k*((cfg&&cfg.viewScale)||1)));if(now){camera.position.copy(p);controls.target.copy(t);controls.update()}else fly(p,t)}
+function viewTop(){const t=focusPt();const k=Math.max(1,1.4/camera.aspect);fly(t.clone().add(new THREE.Vector3(0,170*k*((cfg&&cfg.viewScale)||1),0.01)),t)}
 $('bTop').onclick=viewTop; $('b3d').onclick=()=>view3d(false); $('north').onclick=viewTop;
 
 /* ---------- clean view (model only) ---------- */
