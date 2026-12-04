@@ -273,7 +273,7 @@ canvas.addEventListener('pointerup',e=>{ if(e.pointerType==='touch'){touches=Mat
 canvas.addEventListener('pointercancel',()=>{touches=0;down=null});
 
 const sph=new THREE.SphereGeometry(1,12,10);
-function markerSize(){return Math.max(0.18,Math.min(1.2,camera.position.distanceTo(controls.target)/260))}
+function markerSize(){const mx=(cfg&&cfg.maxMarker)||1.2;return Math.max(0.18,Math.min(mx,camera.position.distanceTo(controls.target)/(cfg&&cfg.maxMarker?120:260)))}
 function addPt(p){
   if(!cur){cur={id:++seq,type:tool,pts:[],objs:[],lbls:[],name:''}}
   const lift=p.clone(); lift.z+=0.05;
