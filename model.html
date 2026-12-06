@@ -222,7 +222,14 @@ function buildBoundary(){
   // area label at centroid
   let cx=0,cy=0; B.forEach(b=>{cx+=b.e;cy+=b.n}); cx/=B.length; cy/=B.length; cx+=8; // nudge onto open ground
   const c=toLocal(cx,cy,0); const z=dropZ(c.x,c.y); c.z=(z==null?0:z)+6;
-  bndLabels.push(addLabel(c,'PLOT AREA '+cfg.area,'big'));
+  bndLabels.push(addLabel(c,(cfg.areaLabel||'PLOT AREA')+' '+cfg.area,'big'));
+  buildLines();
+}
+function buildLines(){ // extra survey lines (e.g. barricades), from model.json "lines"
+  (cfg.lines||[]).forEach(L=>{const pts=[];for(let i=0;i<L.pts.length-1;i++){const A=toLocal(L.pts[i][0],L.pts[i][1],0),B=toLocal(L.pts[i+1][0],L.pts[i+1][1],0);const k=Math.max(1,Math.ceil(Math.hypot(B.x-A.x,B.y-A.y)/1.5));
+    for(let j=0;j<=k;j++){if(j===k&&i<L.pts.length-2)continue;const t=j/k;const x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t;const z=dropZ(x,y);pts.push(new THREE.Vector3(x,y,(z==null?0:z)+1.0))}}
+    if(pts.length<2)return; bndGroup.add(tube(pts,new THREE.Color(L.color||'#1e5bff').getHex(),0.4));
+    if(L.name){const m=pts[Math.floor(pts.length/2)].clone();m.z+=2.5;bndLabels.push(addLabel(m,L.name,'bnd'))}});
 }
 $('bBnd').onclick=()=>{if(clean)setClean(false);showBnd=!showBnd; if(bndGroup)bndGroup.visible=showBnd; bndLabels.forEach(l=>l.el.style.display=showBnd?'':'none'); $('bBnd').classList.toggle('on',!showBnd); toast(showBnd?'Boundary shown':'Boundary hidden')};
 
