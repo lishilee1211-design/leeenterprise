@@ -201,11 +201,11 @@ function dropZ(x,y){ // surface height in model frame at local x,y
 }).catch(e=>{$('lt').textContent=e.message});
 
 /* ---------- boundary ---------- */
-function tube(pts,color,r){
-  const g=new THREE.Group(); const m=new THREE.MeshBasicMaterial({color,depthTest:true});
+function tube(pts,color,r,over){
+  const g=new THREE.Group(); const m=new THREE.MeshBasicMaterial(over?{color,depthTest:false,transparent:true,opacity:.9}:{color,depthTest:true});
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];const d=b.clone().sub(a);const L=d.length();if(L<1e-6)continue;
     const cy=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,6,1,true),m);cy.position.copy(a).add(b).multiplyScalar(.5);
-    cy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(cy)}
+    cy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());if(over)cy.renderOrder=6;g.add(cy)}
   return g;
 }
 function buildBoundary(){
@@ -225,10 +225,17 @@ function buildBoundary(){
   bndLabels.push(addLabel(c,(cfg.areaLabel||'PLOT AREA')+' '+cfg.area,'big'));
   buildLines();
 }
-function buildLines(){ // extra survey lines (e.g. barricades), from model.json "lines"
-  (cfg.lines||[]).forEach(L=>{const pts=[];for(let i=0;i<L.pts.length-1;i++){const A=toLocal(L.pts[i][0],L.pts[i][1],0),B=toLocal(L.pts[i+1][0],L.pts[i+1][1],0);const k=Math.max(1,Math.ceil(Math.hypot(B.x-A.x,B.y-A.y)/1.5));
+function buildLines(){ // extra survey lines (e.g. barricades), from model.json "lines"; points [E,N] are draped on the model, [E,N,RL] are drawn at the given ground level
+  (cfg.lines||[]).forEach(L=>{const pts=[];
+    if(L.pts.length&&L.pts.every(p=>p.length>2&&p[2]!=null)){
+      L.pts.forEach(p=>{const v=toLocal(p[0],p[1],p[2]);v.z+=(L.lift!=null?L.lift:0.3);pts.push(v)});
+    } else {
+    for(let i=0;i<L.pts.length-1;i++){const A=toLocal(L.pts[i][0],L.pts[i][1],0),B=toLocal(L.pts[i+1][0],L.pts[i+1][1],0);const k=Math.max(1,Math.ceil(Math.hypot(B.x-A.x,B.y-A.y)/1.5));
     for(let j=0;j<=k;j++){if(j===k&&i<L.pts.length-2)continue;const t=j/k;const x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t;const z=dropZ(x,y);pts.push(new THREE.Vector3(x,y,(z==null?0:z)+1.0))}}
-    if(pts.length<2)return; bndGroup.add(tube(pts,new THREE.Color(L.color||'#1e5bff').getHex(),0.4));
+    }
+    if(pts.length<2)return; const col=new THREE.Color(L.color||'#1e5bff').getHex();
+    const ground=L.pts.length&&L.pts.every(p=>p.length>2&&p[2]!=null); // ground-level line: draw through trees
+    bndGroup.add(tube(pts,col,L.r||(ground?0.5:0.4),ground&&L.through!==false));
     if(L.name){const m=pts[Math.floor(pts.length/2)].clone();m.z+=2.5;bndLabels.push(addLabel(m,L.name,'bnd'))}});
 }
 $('bBnd').onclick=()=>{if(clean)setClean(false);showBnd=!showBnd; if(bndGroup)bndGroup.visible=showBnd; bndLabels.forEach(l=>l.el.style.display=showBnd?'':'none'); $('bBnd').classList.toggle('on',!showBnd); toast(showBnd?'Boundary shown':'Boundary hidden')};
