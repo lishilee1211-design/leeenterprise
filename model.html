@@ -209,7 +209,7 @@ function tube(pts,color,r){
   return g;
 }
 function buildBoundary(){
-  const B=cfg.boundary; if(!B||!B.length) return;
+  const B=cfg.boundary; if(!B||!B.length){ if(cfg.lines&&cfg.lines.length){bndGroup=new THREE.Group(); ov.add(bndGroup); buildLines();} return; }
   bndGroup=new THREE.Group(); ov.add(bndGroup);
   const pts=[]; const corners=[];
   for(let i=0;i<B.length;i++){const a=B[i],b=B[(i+1)%B.length];const A=toLocal(a.e,a.n,0),Bv=toLocal(b.e,b.n,0);const L=Math.hypot(Bv.x-A.x,Bv.y-A.y);const k=Math.max(1,Math.ceil(L/3.0));
