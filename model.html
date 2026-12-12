@@ -108,6 +108,7 @@ html,body{height:100%;overflow:hidden;background:#0b1220;font-family:Poppins,sys
   <button id="b3d"><i>🧭</i>3D view</button>
   <button id="bBnd"><i>🟥</i>Boundary</button>
   <button id="bClean"><i>👁</i>Clean</button>
+  <button id="bPc" hidden><i>☁</i>Point cloud</button>
   <span class="sep"></span>
   <button id="bSend" class="go"><i>💬</i>Send</button>
 </div>
@@ -177,14 +178,14 @@ function dropZ(x,y){ // surface height in model frame at local x,y
 /* ---------- load ---------- */
 (async()=>{ // plain model, or a client-only (locked) model inside the project folder
   const r=await fetch('models/'+MID+'/model.json').catch(()=>({ok:false}));
-  if(r.ok){const c=await r.json();return [c,c.glb]}
+  if(r.ok){const c=await r.json();return [c,c.glb,c.pc?'models/'+MID+'/'+c.pc:null]}
   if(!(await VAULT.exists(MID+'/')))throw new Error('Model not found');
   $('lt').textContent='Private 3D model — enter your client code';
   const P=await VAULT.gate(MID,MID+'/','the 3D model');
   $('lt').textContent='Opening 3D model…';
   const c=JSON.parse(await P.text('model/model.json'));
-  return [c,await P.url('model/'+c.glb.split('/').pop())];
-})().then(([c,glb])=>{
+  return [c,await P.url('model/'+c.glb.split('/').pop()),c.pc?await P.url('model/'+c.pc.split('/').pop()):null];
+})().then(([c,glb,pc])=>{
   if(c.lit){amb.intensity=0.2; scene.add(new THREE.HemisphereLight(0xe6f0ff,0x5a6448,0.5)); const sl=new THREE.DirectionalLight(0xfff1d8,1.1); sl.position.set(-30,60,-40); scene.add(sl);}
   cfg=c; document.title=c.title+' — 3D | M/s Lee Enterprise'; $('ttl').textContent=c.title+' · '+c.place;
   $('kv').innerHTML=[['Plot area',c.area],['Perimeter',c.perimeter],['Boundary',c.boundary&&c.boundary.length?c.boundary.length+' DGPS points':''],['Survey',c.survey],['Coordinates',c.crs]].filter(x=>x[1]).map(x=>`<b>${x[0]}</b><span>${x[1]}</span>`).join('');
@@ -196,9 +197,22 @@ function dropZ(x,y){ // surface height in model frame at local x,y
     root.updateMatrixWorld(true);
     buildBoundary(); view3d(true); if(QP.get('clean')==='1') setClean(true);
     $('load').style.display='none'; setTimeout(()=>$('hint').style.opacity='.85',100);
+    if(pc) loadCloud(L,pc);
   },e=>{if(e.total){const p=e.loaded/e.total;$('lb').style.width=(p*100).toFixed(0)+'%';$('lt').textContent='Loading 3D model… '+(p*100).toFixed(0)+'%  ('+(e.total/1048576).toFixed(1)+' MB)'}},
   err=>{$('lt').textContent='Could not load the 3D model. Please refresh.';$('ls').textContent=String(err&&err.message||err)});
 }).catch(e=>{$('lt').textContent=e.message});
+
+/* ---------- point cloud layer (optional, model.json "pc") ---------- */
+let cloud=null, pcOn=false;
+function setCloud(on){ if(!cloud)return; pcOn=on; cloud.visible=on; model.traverse(o=>{if(o.isMesh)o.visible=!on}); $('bPc').classList.toggle('on',on); }
+function loadCloud(L,url){
+  $('bPc').hidden=false; $('bPc').querySelector('i').textContent='⏳';
+  L.load(url,g=>{ cloud=g.scene; cloud.traverse(o=>{if(o.isPoints){o.material.size=cfg.pointSize||0.1;o.material.sizeAttenuation=true;o.material.vertexColors=true;o.material.needsUpdate=true}});
+    cloud.visible=false; root.add(cloud); $('bPc').querySelector('i').textContent='☁';
+    if(QP.get('v')==='pc'||cfg.pcFirst) setCloud(true);
+  },null,()=>{$('bPc').hidden=true});
+}
+$('bPc').onclick=()=>{ if(!cloud){toast('Point cloud is still loading…');return} setCloud(!pcOn); toast(pcOn?'Drone point cloud':'Textured 3D model'); };
 
 /* ---------- boundary ---------- */
 function tube(pts,color,r,over){
